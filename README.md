@@ -13,15 +13,17 @@ GitHub の公開リポジトリを検索し、詳細情報を確認できる Nex
 | テスト | Vitest / React Testing Library |
 | CI | GitHub Actions |
 
+## デプロイ
+vercelでのデプロイ済みです(2026/4月いっぱいまで有効予定)  
+-> https://github-repo-search-nextjs.vercel.app
+
 ## セットアップ
 
-### ローカル
+ローカルの場合は以下参照
+
 ```bash
 npm install
 ```
-
-vercelでのデプロイ済みです(2026/4月いっぱいまで有効予定)
--> 
 
 ### 環境変数（任意）
 

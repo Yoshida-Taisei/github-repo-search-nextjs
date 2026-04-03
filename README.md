@@ -1,36 +1,110 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GitHub Repository Search
 
-## Getting Started
+GitHub の公開リポジトリを検索し、詳細情報を確認できる Next.js アプリです。
 
-First, run the development server:
+## 技術スタック
+
+| カテゴリ | 技術 |
+|----------|------|
+| フレームワーク | Next.js 16（App Router） |
+| 言語 | TypeScript |
+| UI | React 19 / Tailwind CSS v4 |
+| バリデーション | Zod |
+| テスト | Vitest / React Testing Library |
+| CI | GitHub Actions |
+
+## セットアップ
+
+### ローカル
+```bash
+npm install
+```
+
+vercelでのデプロイ済みです(2026/4月いっぱいまで有効予定)
+-> 
+
+### 環境変数（任意）
+
+`GITHUB_TOKEN` を設定すると、GitHub API のレート制限が緩和されます（60 → 5,000リクエスト/時）。未設定でも動作します。
+
+```bash
+cp .env.example .env.local   # GITHUB_TOKEN=ghp_... を記入
+```
+
+### 起動
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 で確認できます。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## テスト
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run test:run   # 全テスト実行
+npm run lint       # ESLint
+```
 
-## Learn More
+`npm run test` でウォッチモードも利用できます。
 
-To learn more about Next.js, take a look at the following resources:
+## ドキュメント
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- [設計](docs/architecture.md)
+- [テスト計画](docs/test-plan.md)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## AI 利用レポート
 
-## Deploy on Vercel
+開発全体を通じて Cursor を使用した。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 進め方
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+仕様駆動の流れで進めた。最初にAIと壁打ちしながら要件整理・設計方針・テスト計画をドキュメントとして固め、その仕様をベースに実装を進めた。
+
+1. **要件整理**: 課題の要件を読み解き、画面構成・API仕様・制約（1000件上限等）を整理
+2. **設計**: データ取得方針、URL設計、コンポーネント分割、エラーハンドリングの方針を策定
+3. **テスト計画**: 設計判断のどこをテストで守るかを決定
+4. **実装**: 上記のドキュメントに沿って実装。AIにはコード生成・レビュー・リファクタリングを依頼
+5. **ドキュメント整備**: 実装後に仕様書とREADMEを実態と照合して更新
+
+### AIの使い方
+
+- 設計フェーズでは方針の壁打ちや選択肢の比較に活用した
+- 実装フェーズではコード生成を任せつつ、設計意図との整合を自分で確認した
+- 最終的なドキュメントは実装との齟齬がないようAIと照合しながら整理した
+
+## 工夫した点
+
+### 主要な工夫
+- **URLを状態の正にしたこと**
+  - 検索条件（`q` / `page` / `sort`）をすべてクエリパラメータで管理した
+  - ブックマーク・共有・ブラウザバックが自然に動く構成にした
+  - `page=1` やデフォルトの `sort` はURLから省略し、意味のあるパラメータだけを残すようにした
+  - 詳細ページへの遷移時も検索状態を引き継げるようにした
+- **Server Component中心で組んだこと**
+  - 検索・詳細のデータ取得はすべてServer Componentで実行した
+  - Client Componentはソート切替に限定した
+  - `server-only` も併用し、API層のクライアント誤importを防いだ
+- **GitHub APIの制約を実装に落としたこと**
+  - GitHub Search APIの実効上限1000件をページネーションに反映した
+  - 存在しないページへの導線を出さないようにした
+  - Watcher数は `subscribers_count` を採用し、GitHub APIの仕様差分を意識して実装した
+- **API境界をZodで保護したこと**
+  - APIレスポンスはZodで検証した
+  - snake_caseからcamelCaseへの変換を一元化した
+  - アプリ側は変換済みの型だけを扱えるため、UI側の見通しと保守性が上がる構成にした
+- **エラーを種類ごとに扱い分けたこと**
+  - 403はレート制限、404は `notFound()`、それ以外は通常エラーとして扱うようにした
+  - 失敗時もユーザーが状況を把握しやすい表示にした
+  - 不正なページ番号やソート値も安全なデフォルト値にフォールバックさせた
+- **設計判断をテストで守ったこと**
+  - テストの目的を「実装の細部を固定すること」ではなく「設計判断を保護すること」に置いた
+  - URLを状態の正とする設計は `search-params` のユニットテストで重点的に検証した
+  - GitHub API境界は `schema` と `client` を分け、レスポンス変換・エラー分岐・`subscribers_count` を Watcher として扱う判断を固定した
+  - UIテストは見た目の完全一致ではなく、検索フォーム、結果一覧、詳細リンク、ページネーション、統計表示といった主要導線の分岐に絞った
+  - `layout.tsx`、Tailwind のクラス名、スナップショットのようなテスト対効果の低いものは対象外とし、保守性とのバランスを意識した
+
+### その他
+- **UI**: GitHub本体に近い配色・余白・枠線のトーンを採用し、検索ページと詳細ページにはそれぞれ専用のスケルトンUIを用意した
+- **文言管理**: ユーザー向け文言を `messages/ja.ts` に集約し、将来の多言語化や文言修正をしやすくした
+- **CI**: GitHub Actionsで `lint` と `test:run` を自動実行し、最低限のコード品質を担保した
